@@ -8,6 +8,7 @@ import {
   type HeroSlideConfig,
   type TestimonialConfig,
 } from "../../../../lib/cms/storefrontDefaults";
+import { StaffAccessPanel } from "@/components/admin/StaffAccessPanel";
 
 const TABS = [
   { id: "header", label: "Header & Announcement", icon: "✦" },
@@ -21,6 +22,7 @@ const TABS = [
   { id: "styling", label: "Colors & Theme Styles", icon: "🎨" },
   { id: "policies", label: "Customer Policies", icon: "⚐" },
   { id: "seo", label: "SEO & Social", icon: "🔍" },
+  { id: "access", label: "Access Control & Staff", icon: "🔐" },
 ];
 
 export default function AdminCustomizationPage() {
@@ -1901,6 +1903,16 @@ export default function AdminCustomizationPage() {
                 onChange={(v) => updateField("seoDefaultDescriptionIn", v)}
               />
             </div>
+          </div>
+        )}
+
+        {activeTab === "access" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+            <SectionHeader
+              title="CMS & Admin Access Control"
+              subtitle="Grant admin or staff access to email addresses, adjust roles, suspend accounts, or revoke portal access."
+            />
+            <StaffAccessPanel />
           </div>
         )}
       </div>

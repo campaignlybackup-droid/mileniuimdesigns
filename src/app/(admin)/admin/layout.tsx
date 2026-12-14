@@ -32,6 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { label: "Collections", href: "/admin/collections", icon: "⚜️" },
     { label: "Bulk Product Import", href: "/admin/products/import", icon: "📦" },
     { label: "CMS & Customization (100+)", href: "/admin/customization", icon: "✦" },
+    { label: "Access Control & Staff", href: "/admin/access", icon: "🔐" },
     { label: "Orders & Acquisitions", href: "/admin/orders", icon: "🛍️" },
     { label: "Currency & Markets", href: "/admin/currency", icon: "🌐" },
   ];
