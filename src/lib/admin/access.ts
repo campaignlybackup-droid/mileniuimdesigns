@@ -243,8 +243,9 @@ export async function updateStaffAccess(
     firstName?: string;
     lastName?: string;
     password?: string;
+    generatePassword?: boolean;
   },
-): Promise<StaffAccessRecord> {
+): Promise<{ user: StaffAccessRecord; generatedPassword?: string }> {
   requirePermission(actor, "user.manage");
 
   const target = await db.user.findFirst({
@@ -307,8 +308,12 @@ export async function updateStaffAccess(
   }
 
   let nextPasswordHash: string | undefined;
-  if (typeof input.password === "string" && input.password.trim().length > 0) {
-    if (input.password.length < 12) {
+  let generatedPassword: string | undefined;
+  if (input.generatePassword === true) {
+    generatedPassword = randomBytes(24).toString("base64url");
+    nextPasswordHash = await hashPassword(generatedPassword);
+  } else if (input.password !== undefined) {
+    if (typeof input.password !== "string" || input.password.trim().length === 0 || input.password.length < 12) {
       throw new ValidationError("Password must be at least 12 characters.");
     }
     nextPasswordHash = await hashPassword(input.password);
@@ -322,7 +327,12 @@ export async function updateStaffAccess(
         ...(typeof input.lastName === "string" ? { lastName: input.lastName.trim() } : {}),
         ...(typeof input.isActive === "boolean" ? { isActive: input.isActive } : {}),
         ...(nextPasswordHash
-          ? { passwordHash: nextPasswordHash, passwordChangedAt: new Date() }
+          ? {
+              passwordHash: nextPasswordHash,
+              passwordChangedAt: new Date(),
+              failedLoginCount: 0,
+              lockedUntil: null,
+            }
           : {}),
       },
     });
@@ -384,7 +394,10 @@ export async function updateStaffAccess(
     });
   });
 
-  return mapUserRecord(updated);
+  return {
+    user: mapUserRecord(updated),
+    ...(generatedPassword ? { generatedPassword } : {}),
+  };
 }
 
 /**

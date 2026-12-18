@@ -46,6 +46,7 @@ export function StaffAccessPanel() {
   const [lastName, setLastName] = useState("");
   const [roleKey, setRoleKey] = useState("admin");
   const [password, setPassword] = useState("");
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Filter & per-row state
@@ -53,6 +54,9 @@ export function StaffAccessPanel() {
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [resetPasswordUserId, setResetPasswordUserId] = useState<string | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState("");
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState("");
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [copiedPassword, setCopiedPassword] = useState(false);
 
   const isCurrentOwner = currentUserRoles.includes("owner");
 
@@ -154,11 +158,13 @@ export function StaffAccessPanel() {
 
   async function handleUpdateUser(
     userId: string,
-    payload: { roleKey?: string; isActive?: boolean; password?: string },
+    payload: { roleKey?: string; isActive?: boolean; password?: string; generatePassword?: boolean },
     successText: string,
+    userEmail?: string,
   ) {
     setBusyUserId(userId);
     setBanner(null);
+    setCopiedPassword(false);
     try {
       const res = await fetch(`/api/admin/access/${userId}`, {
         method: "PATCH",
@@ -169,9 +175,16 @@ export function StaffAccessPanel() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Update failed.");
       }
-      setBanner({ text: successText, type: "success" });
+      setBanner({
+        text: successText,
+        type: "success",
+        generatedPassword: data.generatedPassword,
+        email: userEmail ?? data.user?.email,
+      });
       setResetPasswordUserId(null);
       setResetPasswordValue("");
+      setResetPasswordConfirm("");
+      setShowResetPassword(false);
       await reloadAccess();
     } catch (err: unknown) {
       setBanner({
@@ -287,7 +300,10 @@ export function StaffAccessPanel() {
               </div>
               <button
                 type="button"
-                onClick={() => void navigator.clipboard?.writeText(banner.generatedPassword ?? "")}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(banner.generatedPassword ?? "");
+                  setCopiedPassword(true);
+                }}
                 style={{
                   padding: "6px 12px",
                   borderRadius: 6,
@@ -299,7 +315,7 @@ export function StaffAccessPanel() {
                   cursor: "pointer",
                 }}
               >
-                Copy Password
+                {copiedPassword ? "Copied" : "Copy Password"}
               </button>
             </div>
           )}
@@ -467,21 +483,41 @@ export function StaffAccessPanel() {
             }}
           >
             Password (optional, min 12 chars)
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Leave blank to auto-generate"
-              minLength={password ? 12 : undefined}
-              style={{
-                padding: "9px 12px",
-                borderRadius: 6,
-                border: "1px solid var(--md-rule-strong)",
-                background: "var(--md-bg)",
-                color: "var(--md-fg)",
-                fontSize: "0.875rem",
-              }}
-            />
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                type={showCreatePassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Leave blank to auto-generate"
+                minLength={password ? 12 : undefined}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: "9px 12px",
+                  borderRadius: 6,
+                  border: "1px solid var(--md-rule-strong)",
+                  background: "var(--md-bg)",
+                  color: "var(--md-fg)",
+                  fontSize: "0.875rem",
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCreatePassword((v) => !v)}
+                style={{
+                  padding: "0 10px",
+                  borderRadius: 6,
+                  border: "1px solid var(--md-rule-strong)",
+                  background: "var(--md-bg-raised)",
+                  color: "var(--md-fg)",
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {showCreatePassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </label>
 
           <button
@@ -711,6 +747,8 @@ export function StaffAccessPanel() {
                               onClick={() => {
                                 setResetPasswordUserId(resetPasswordUserId === u.id ? null : u.id);
                                 setResetPasswordValue("");
+                                setResetPasswordConfirm("");
+                                setShowResetPassword(false);
                               }}
                               style={{
                                 padding: "5px 10px",
@@ -775,68 +813,165 @@ export function StaffAccessPanel() {
 
                       {resetPasswordUserId === u.id && (
                         <tr style={{ background: "var(--md-bg-raised)", borderBottom: "1px solid var(--md-rule)" }}>
-                          <td colSpan={5} style={{ padding: "10px 12px" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                              <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--md-emerald-deep)" }}>
-                                New password for {u.email}:
-                              </span>
-                              <input
-                                type="password"
-                                value={resetPasswordValue}
-                                onChange={(e) => setResetPasswordValue(e.target.value)}
-                                placeholder="Minimum 12 characters"
-                                style={{
-                                  padding: "6px 10px",
-                                  borderRadius: 6,
-                                  border: "1px solid var(--md-rule-strong)",
-                                  background: "var(--md-bg)",
-                                  color: "var(--md-fg)",
-                                  fontSize: "0.82rem",
-                                  minWidth: 220,
-                                }}
-                              />
-                              <button
-                                type="button"
-                                disabled={isBusy || resetPasswordValue.length < 12}
-                                onClick={() =>
-                                  void handleUpdateUser(
-                                    u.id,
-                                    { password: resetPasswordValue },
-                                    `Updated password for ${u.email}.`,
-                                  )
-                                }
-                                style={{
-                                  padding: "6px 12px",
-                                  borderRadius: 6,
-                                  border: "none",
-                                  background: "var(--md-emerald-deep)",
-                                  color: "var(--md-fg-inverse)",
-                                  fontSize: "0.78rem",
-                                  fontWeight: 600,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                Save Password
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setResetPasswordUserId(null);
-                                  setResetPasswordValue("");
-                                }}
-                                style={{
-                                  padding: "6px 10px",
-                                  borderRadius: 6,
-                                  border: "1px solid var(--md-rule-strong)",
-                                  background: "var(--md-bg)",
-                                  color: "var(--md-fg)",
-                                  fontSize: "0.78rem",
-                                  cursor: "pointer",
-                                }}
-                              >
-                                Cancel
-                              </button>
-                            </div>
+                          <td colSpan={5} style={{ padding: "12px 14px" }}>
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                if (resetPasswordValue.length < 12) return;
+                                if (resetPasswordValue !== resetPasswordConfirm) return;
+                                void handleUpdateUser(
+                                  u.id,
+                                  { password: resetPasswordValue },
+                                  `Updated password for ${u.email}.`,
+                                  u.email,
+                                );
+                              }}
+                              style={{ display: "flex", flexDirection: "column", gap: 10 }}
+                            >
+                              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                                <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--md-emerald-deep)" }}>
+                                  Set password for {u.email}:
+                                </span>
+                                <input
+                                  type={showResetPassword ? "text" : "password"}
+                                  value={resetPasswordValue}
+                                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                                  placeholder="New password (min 12 chars)"
+                                  autoComplete="new-password"
+                                  style={{
+                                    padding: "6px 10px",
+                                    borderRadius: 6,
+                                    border: "1px solid var(--md-rule-strong)",
+                                    background: "var(--md-bg)",
+                                    color: "var(--md-fg)",
+                                    fontSize: "0.82rem",
+                                    minWidth: 210,
+                                  }}
+                                />
+                                <input
+                                  type={showResetPassword ? "text" : "password"}
+                                  value={resetPasswordConfirm}
+                                  onChange={(e) => setResetPasswordConfirm(e.target.value)}
+                                  placeholder="Confirm password"
+                                  autoComplete="new-password"
+                                  style={{
+                                    padding: "6px 10px",
+                                    borderRadius: 6,
+                                    border: "1px solid var(--md-rule-strong)",
+                                    background: "var(--md-bg)",
+                                    color: "var(--md-fg)",
+                                    fontSize: "0.82rem",
+                                    minWidth: 190,
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setShowResetPassword((v) => !v)}
+                                  style={{
+                                    padding: "6px 10px",
+                                    borderRadius: 6,
+                                    border: "1px solid var(--md-rule-strong)",
+                                    background: "var(--md-bg)",
+                                    color: "var(--md-fg)",
+                                    fontSize: "0.75rem",
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  {showResetPassword ? "Hide" : "Show"}
+                                </button>
+                                <button
+                                  type="submit"
+                                  disabled={
+                                    isBusy ||
+                                    resetPasswordValue.length < 12 ||
+                                    resetPasswordValue !== resetPasswordConfirm
+                                  }
+                                  style={{
+                                    padding: "6px 12px",
+                                    borderRadius: 6,
+                                    border: "none",
+                                    background: "var(--md-emerald-deep)",
+                                    color: "var(--md-fg-inverse)",
+                                    fontSize: "0.78rem",
+                                    fontWeight: 600,
+                                    cursor:
+                                      isBusy ||
+                                      resetPasswordValue.length < 12 ||
+                                      resetPasswordValue !== resetPasswordConfirm
+                                        ? "not-allowed"
+                                        : "pointer",
+                                    opacity:
+                                      isBusy ||
+                                      resetPasswordValue.length < 12 ||
+                                      resetPasswordValue !== resetPasswordConfirm
+                                        ? 0.55
+                                        : 1,
+                                  }}
+                                >
+                                  Save Password
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleUpdateUser(
+                                      u.id,
+                                      { generatePassword: true },
+                                      `Generated a new password for ${u.email}.`,
+                                      u.email,
+                                    )
+                                  }
+                                  style={{
+                                    padding: "6px 12px",
+                                    borderRadius: 6,
+                                    border: "1px solid var(--md-emerald-deep)",
+                                    background: "var(--md-bg)",
+                                    color: "var(--md-emerald-deep)",
+                                    fontSize: "0.78rem",
+                                    fontWeight: 600,
+                                    cursor: isBusy ? "wait" : "pointer",
+                                  }}
+                                >
+                                  Generate Random
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setResetPasswordUserId(null);
+                                    setResetPasswordValue("");
+                                    setResetPasswordConfirm("");
+                                    setShowResetPassword(false);
+                                  }}
+                                  style={{
+                                    padding: "6px 10px",
+                                    borderRadius: 6,
+                                    border: "1px solid var(--md-rule-strong)",
+                                    background: "var(--md-bg)",
+                                    color: "var(--md-fg)",
+                                    fontSize: "0.78rem",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                              {(resetPasswordValue.length > 0 || resetPasswordConfirm.length > 0) && (
+                                <div style={{ fontSize: "0.75rem", color: "var(--md-fg-secondary)" }}>
+                                  {resetPasswordValue.length < 12 ? (
+                                    <span style={{ color: "var(--md-danger)" }}>
+                                      Minimum 12 characters ({resetPasswordValue.length}/12)
+                                    </span>
+                                  ) : resetPasswordValue !== resetPasswordConfirm ? (
+                                    <span style={{ color: "var(--md-danger)" }}>Passwords do not match</span>
+                                  ) : (
+                                    <span style={{ color: "var(--md-emerald-deep)", fontWeight: 600 }}>
+                                      Password ready to save
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </form>
                           </td>
                         </tr>
                       )}

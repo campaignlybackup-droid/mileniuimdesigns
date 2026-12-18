@@ -18,10 +18,15 @@ export async function PATCH(
       firstName?: string;
       lastName?: string;
       password?: string;
+      generatePassword?: boolean;
     };
 
-    const user = await updateStaffAccess(actor, id, body);
-    return NextResponse.json({ success: true, user });
+    const result = await updateStaffAccess(actor, id, body);
+    return NextResponse.json({
+      success: true,
+      user: result.user,
+      ...(result.generatedPassword ? { generatedPassword: result.generatedPassword } : {}),
+    });
   } catch (error: unknown) {
     if (isAppError(error)) {
       return NextResponse.json(
